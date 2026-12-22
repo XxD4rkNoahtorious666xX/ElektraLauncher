@@ -13,7 +13,7 @@
       "asset": "ELC_Setup.exe",
       "sha256": "",
       "size": 0,
-      "enabled": true,
+      "enabled": false,
       "data_dirs": [
         "Elektra/Light Controller"
       ],

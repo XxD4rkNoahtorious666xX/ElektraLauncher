@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 VERSION = "1.0.0"
-REPO = "XxD4rkNoahtorious666xX/Elektra-Download"
+REPO = "XxD4rkNoahtorious666xX/ElektraLauncher"
 MANIFEST_URL = f"https://raw.githubusercontent.com/{REPO}/main/programs.json"
 RELEASE_ROOT = f"https://github.com/{REPO}/releases/download"
 DATA = Path(os.getenv("LOCALAPPDATA", Path.home() / ".local/share")) / "Elektra" / "Launcher"

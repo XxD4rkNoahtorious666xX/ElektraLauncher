@@ -1,139 +1,162 @@
-# Elektra Launcher 1.0.0
+# Elektra Download
 
-Et Windows-program for å administrere Elektra-programmer. Norsk CustomTkinter-grensesnitt med bibliotek, startside, nedlastingsaktivitet og redigerbare oppstartsprofiler. All nettverks- og installasjonsjobb går i bakgrunnstråd.
+Distribusjonsrepository for Elektra Launcher. Her ligger programkatalogen (`programs.json`) og installasjonsfiler under GitHub Releases.
 
-## 1. Prøv demoen
+## Mappestruktur
 
-Pakk ut ZIP-filen. På Windows, dobbeltklikk `run_demo.bat`. Den oppretter et Python-miljø og installerer bibliotekene. Krever Python 3.10 eller nyere (3.12 anbefalt).
+```text
+Elektra Download/
+├── .git/
+├── README.md
+└── programs.json
+```
 
-Alternativt i PowerShell:
+EXE-filer skal lastes opp som **release assets**, ikke committes til `main`. De kan ligge i hvert programprosjekts egen `output`-mappe lokalt.
+
+## Publisere en ny versjon
+
+### 1. Klargjør programmet
+
+- Oppdater versjonsnummeret i `installer.iss`, `version.txt` og eventuell `config.py`.
+- Behold samme `AppId` i Inno Setup.
+- Kjør programmets `build.bat` og test den ferdige installasjonsfilen.
+- Kontroller at installasjonen bevarer eksisterende brukerdata.
+
+### 2. Opprett en GitHub Release
+
+1. Åpne [Releases](https://github.com/XxD4rkNoahtorious666xX/Elektra-Download/releases).
+2. Velg **Draft a new release**.
+3. Opprett en ny tag, for eksempel `elc-v1.3.0`.
+4. Velg `main` som target og skriv tittel og endringslogg.
+5. Last opp den ferdige Inno Setup-installasjonsfilen som vedlegg.
+6. Trykk **Publish release**.
+
+Bruk en ny tag for hver versjon. Ikke erstatt en tidligere publisert EXE med en annen fil under samme versjon.
+
+### 3. Oppdater programs.json
+
+Åpne PowerShell. Kommandoene nedenfor bruker de tidligere oppgitte lokale mappene. Endre dem dersom prosjektene er flyttet.
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe main.py --demo
+$launcher = "$env:USERPROFILE\OneDrive\Skrivebord\ElektraLauncher"
+$repo = "$env:USERPROFILE\OneDrive\Skrivebord\Elektra Download"
+Set-Location $launcher
+
+# Velg nøyaktig samme EXE som ble lastet opp til GitHub.
+$installer = (Read-Host "Full filbane til installasjonsfilen").Trim('"')
+$id = Read-Host "Program-ID"
+$version = Read-Host "Versjonsnummer"
+$tag = "$id-v$version"
+
+.\.venv\Scripts\python.exe publish.py $id $version $tag $installer --manifest "$repo\programs.json"
 ```
 
-Demoen simulerer nedlasting, installasjon, oppdatering, avinstallasjon og start/stopp. Den bruker fiktive versjonsnumre og endrer ikke registeret eller installerer programmer. Profilene kan redigeres i demoøkten, men lagres ikke til disk.
+Hvis release-taggen avviker fra standarden, sett `$tag` til den faktiske taggen før du kjører scriptet. Hvis `.venv` mangler, opprett den fra launcher-mappen med `python -m venv .venv` og installer avhengigheter med `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`.
 
-## 2. Kjør den faktiske launcheren
+`publish.py` oppdaterer versjon, tag, filnavn, SHA-256, filstørrelse og `enabled`. Scriptet validerer hele katalogen, men laster ikke opp filer eller kjører Git-kommandoer.
+
+### 4. Push katalogen
+
+Fortsett bare dersom `publish.py` fullførte uten feil.
 
 ```powershell
-.\.venv\Scripts\python.exe main.py
+Set-Location $repo
+git diff -- programs.json
+git add programs.json
+git commit -m "Publish $id $version"
+git push
 ```
 
-Programmet henter `programs.json` fra:
+### 5. Test i Elektra Launcher
 
-    https://raw.githubusercontent.com/XxD4rkNoahtorious666xX/Elektra-Download/main/programs.json
+Åpne launcheren og trykk **Sjekk katalog**. Kontroller at riktig versjon vises, og test installasjon, oppdatering og oppstart. Lukk målprogrammet før oppdatering.
 
-Katalogen må være offentlig tilgjengelig. Hvis den ikke finnes ennå vises eksempelprogrammene eller sist gyldige katalog. Ved frakobling kan installerte programmer startes, men nye installasjoner og oppdateringer er deaktivert. Oppdateringskontroll foregår ved oppstart, ved manuell sjekk og hvert femte minutt hvis aktivert.
+Launcheren trenger ikke bygges på nytt ved ordinær publisering.
 
-## 3. Gjør GitHub-repositoriet klart
+## Legge til et helt nytt program
 
-1. Kopier `programs.example.json` til `programs.json` i Elektra-Download-repositoriet.
-2. Kontroller **AppId**, EXE-filnavn og datamapper for hvert program mot de faktiske Inno Setup-filene og programmene dine. De fleste verdiene i malen er forslag, ikke verifisert.
-3. Bruk samme AppId permanent for hver installasjon. Inno Setup registrerer programmet med AppId + `_is1`. Launcheren leser 32- og 64-bits registervisninger for både aktuell bruker og maskin.
-4. Bygg hvert program som tidligere. Lag en GitHub Release i Elektra-Download og bruk et fast tag-navn per versjon, f.eks. `elc-v1.2.0`. Last opp den ferdige EXE-installasjonsfilen som release asset.
-5. Bruk publiseringsverktøyet (se neste punkt) for å legge inn SHA-256, størrelse og releaseinformasjon. Commit og push katalogen til main.
+Før du kjører oppskriften ovenfor, legg til en ny oppføring i `programs`-listen i `programs.json`. Dette er et fiktivt eksempel; erstatt verdiene med de faktiske verdiene fra programmet ditt.
 
-Eksempelstruktur:
-
-```
-Elektra-Download/
-    programs.json
-    README.md
-    GitHub Releases (via GitHub-grensesnittet)
-        elc-v1.2.0 / ELC_Setup.exe
-        eks-v2.1.0 / EKS_Setup.exe
-        simulator-v1.0.0 / Simulator_Setup.exe
-```
-
-Release-filer legges under Releases, ikke som vanlige kildefiler i Git.
-
-## 4. Publisering av en ny versjon
-
-Fra launcher-prosjektmappen:
-
-```powershell
-.\.venv\Scripts\python.exe publish.py elc 1.2.0 elc-v1.2.0 "C:\sti\ELC_Setup.exe" --manifest "C:\Users\noah\OneDrive\Skrivebord\Elektra Download\programs.json"
+```json
+{
+  "id": "audio-analyzer",
+  "name": "Elektra Audio Analyzer",
+  "short": "EAA",
+  "description": "Analyse av lyd.",
+  "version": "1.0.0",
+  "app_id": "Elektra.AudioAnalyzer",
+  "executable": "Elektra Audio Analyzer.exe",
+  "tag": "audio-analyzer-v1.0.0",
+  "asset": "Elektra_Audio_Analyzer_Setup.exe",
+  "sha256": "",
+  "size": 0,
+  "enabled": false,
+  "data_dirs": ["Elektra/Audio Analyzer"],
+  "legacy_paths": []
+}
 ```
 
-Scriptet oppdaterer katalogen lokalt og setter enabled=true for det aktuelle programmet.
-Det laster ikke opp filer. Last opp den **samme** EXE-filen til releasen og push deretter programs.json.
-Endrer du EXE-filen etterpå må SHA-256 og størrelse beregnes på nytt. Ikke erstatt en publisert release med annet innhold under samme versjon.
+Husk komma mellom oppføringene. Behold `schema: 1` i den ytre JSON-strukturen. Kjør deretter den vanlige publiseringsoppskriften med ID-en til det nye programmet. `publish.py` fyller inn kontrollsum og størrelse og aktiverer oppføringen.
 
-Katalogfelter:
+### Katalogfelter
 
 | Felt | Betydning |
-|---|---|
-| id | Stabil ID brukt i profiler og sikkerhetskopier |
-| name, short, description | Tekst i grensesnittet |
-| version | Versjonsnummer som matcher DisplayVersion |
-| app_id | Inno Setup AppId (uten _is1) |
-| executable | EXE relativt til installasjonsmappen |
-| extra_launchers | Valgfrie ekstra EXE-er i samme installasjon |
-| tag, asset | GitHub release-tag og eksakt filnavn |
-| sha256, size | SHA-256-heksadesimal og filstørrelse i byte |
-| enabled | true når programmet er publisert |
-| data_dirs | Relative mapper under Elektra i LOCALAPPDATA eller APPDATA |
-| legacy_paths | Mapper/filer relativt til eksisterende installasjonsmappe som skal sikkerhetskopieres |
+| --- | --- |
+| `id` | Unik, permanent program-ID. Små bokstaver, tall, bindestrek og understrek. |
+| `name`, `short`, `description` | Tekst som vises i launcheren. |
+| `version` | Må samsvare med installert DisplayVersion fra Inno Setup. |
+| `app_id` | Eksakt AppId fra Inno Setup, uten registerets `_is1`-suffiks. |
+| `executable` | Relativ bane til EXE-filen fra installasjonsmappen. |
+| `tag` | Eksakt GitHub Release-tag. |
+| `asset` | Eksakt navn på installasjonsfilen. Bruk bokstaver, tall, punktum, bindestrek og understrek, uten mellomrom. |
+| `sha256`, `size` | Beregnes av publish.py. |
+| `enabled` | Aktiverer nedlasting. Ikke sett true manuelt før hash og størrelse er gyldige. |
+| `data_dirs` | Relative datamapper under Elektra i LOCALAPPDATA eller APPDATA. |
+| `legacy_paths` | Eldre datafiler og mapper relativt til installasjonsmappen. |
+| `extra_launchers` | Valgfrie ekstra EXE-filer i samme installasjon. |
 
-EKS er lagt inn som én installasjon fordi Server og Client tidligere har brukt felles AppId. Server startes fra hovedknappen, klienten fra egen knapp hvis EXE-en er installert. Profiler kan også velge klienten separat. Dersom du skiller dem i to ulike installasjonsprogrammer, opprett to katalogoppføringer med ulike AppId-er.
+For eksempel kan et program med server og klient ha `"extra_launchers": {"client": "Client/Kontoret Client.exe"}` dersom dette er den faktiske relative banen.
 
-## 5. Sikkerhet, brukerdata og oppdateringskontrakt
+## Navnestandard
 
-- HTTPS med vanlig sertifikatvalidering. Nedlastingsadresser bygges fra den faste GitHub-repoen i config.py. Videresendinger tillates kun til eksplisitt godkjente GitHub-verter.
-- SHA-256 og eksakt filstørrelse må stemme. Filer med feil verifisering kjøres aldri, og midlertidige filer slettes når jobben er over.
-- Ingen kommandoer eller installasjonsargumenter kan leveres fra katalogen. Installeren og avinstallereren kjøres uten shell, med faste Inno Setup-argumenter. Installeringen starter etter brukerbekreftelse, og Windows kan vise UAC dersom installasjonsprogrammet krever det.
-- Register og EXE sjekkes etter normal installasjon. Ukjente versjoner og nedgraderinger blokkeres. Det er ingen automatisk restart.
-- SHA-256 bekrefter integritet mot katalogen, men er ikke en uavhengig signatur fra Elektra. En kompromittert GitHub-konto kan endre både fil og hash. Beskytt kontoen med 2FA og begrens hvem som kan publisere. Bruk Authenticode-signering ved produksjonsdistribusjon.
-- Før installer eller avinstaller kjøres, kopierer launcheren alle eksisterende, deklarerte datamapper og eldre datafiler til en unik backup-mappe. Feil i backup blokkerer operasjonen. Launcher sletter aldri de opprinnelige dataene selv.
-- Lukk målprogrammene før oppdatering, spesielt ved databasefiler. Launcheren registrerer prosesser den selv starter, men kan ikke garantere at programmer startet utenfor launcheren er lukket.
-- Launcheren kan ikke kontrollere hva et eksternt installasjonsprogram gjør. De faktiske Elektra-installerne må bevare brukerdata. Backup gjenopprettes manuelt ved behov, og omfatter kun deklarerte mapper/filer. Ikke oppgi hele Elektra-mappen eller Launcher-mappen som brukerdata.
-- Programdata bør ligge separat fra installasjonen, for eksempel:
+| Program | ID | Eksempel på release-tag |
+| --- | --- | --- |
+| Elektra Light Controller | `elc` | `elc-v1.3.0` |
+| Elektra Kontoret System | `eks` | `eks-v2.2.0` |
+| Elektra Movinghead Simulator | `simulator` | `simulator-v1.1.0` |
 
-```
-%LOCALAPPDATA%\Programs\Elektra\Light Controller   (programfiler)
-%LOCALAPPDATA%\Elektra\Light Controller             (innstillinger og prosjekter)
-%LOCALAPPDATA%\Elektra\Launcher\backups             (backup)
-%LOCALAPPDATA%\Elektra\Launcher\logs                (installasjonslogger)
-```
+Versjonene i tabellen er eksempler, ikke bekreftede publiserte versjoner.
 
-For Inno Setup: behold samme AppId, unngå [InstallDelete] og [UninstallDelete] på datamapper, og sørg for at distribuerte standardkonfigurasjoner ikke overskriver eksisterende brukerinnstillinger. Eksempel ved første installasjon:
+## Feilsøking
 
-```ini
-[Files]
-Source: "config.default.json"; DestDir: "{localappdata}\Elektra\Light Controller"; DestName: "config.json"; Flags: onlyifdoesntexist uninsneveruninstall
-```
+| Problem | Løsning |
+| --- | --- |
+| HTTP 404 ved katalogsjekk | Kontroller at repoet er offentlig og at programs.json ligger på main. |
+| HTTP 404 ved nedlasting | Kontroller release-tag og asset-navn. |
+| Ugyldig katalogverdi: '' | Kontroller om en aktivert oppføring mangler SHA-256. |
+| Ugyldig størrelse | Kjør publish.py med korrekt installer. |
+| Ukjent program-ID | Opprett katalogoppføringen først. |
+| FileNotFoundError | Kontroller lokal filbane. |
+| SHA-256 eller størrelse stemmer ikke | Bruk nøyaktig samme EXE lokalt og på GitHub. |
+| Start-knappen er deaktivert | Kontroller relativ executable-bane. |
+| Programmet gjenkjennes ikke | Kontroller AppId og installasjonsregistrering. |
+| Installasjon kunne ikke bekreftes | Kontroller AppId, EXE-bane og DisplayVersion. |
+| test_manifest feiler | Kontroller launcherens programs.example.json; ikke aktiver eksempeloppføringer uten gyldig hash og størrelse. |
 
-Sjekk faktiske paths for ELC, simulator og EKS, inkludert lydfiler og SQLite. Det er ikke nok at malens filnavn ligner. Gamle data i installasjonsmappen bør migreres til separat datamappe i programmets egen kode.
+## Viktig
 
-### Gjenoppretting
+- `programs.example.json` i launcher-prosjektet er en separat eksempelkatalog. Den skal ikke erstattes med distribusjonskatalogen.
+- Brukerdata bør ligge utenfor installasjonsmappen. Launcheren sikkerhetskopierer kun deklarerte data; gjenoppretting er manuell.
+- Installasjonsfiler må støtte Inno Setup-argumentene som launcheren bruker, inkludert `/SILENT` og `/NORESTART`.
+- Automatisk selvoppdatering av launcheren er ikke implementert i versjon 1.0.0.
+- Beskytt GitHub-kontoen med tofaktorautentisering. SHA-256 sikrer filintegritet mot katalogen, men er ikke en uavhengig digital signatur.
 
-I Innstillinger velg Åpne datamappe. Finn backups/<program-id>/backup-… og riktig tidspunkt. Lukk programmet, behold en kopi av nåværende data, deretter kopier relevante filer tilbake til opprinnelig mappe. Ikke overskriv nyere data uten å kontrollere dem først.
+## Sjekkliste
 
-## 6. Bygg Windows EXE og installasjonsprogram
-
-Installer Python og Inno Setup 6 eller 7, og kjør `build.bat`. Scriptet oppretter venv, installerer avhengigheter, kjører tester, bygger med PyInstaller og kompilerer installer.iss.
-
-- `dist/Elektra Launcher/Elektra Launcher.exe` – kjørbar versjon (behold hele dist-mappen).
-- `output/Elektra_Launcher_Setup.exe` – ferdig installer.
-- AppId for launcheren: Elektra.Launcher.
-- Data i LOCALAPPDATA/Elektra/Launcher beholdes ved reinstallasjon og avinstallasjon.
-
-Versjonsnummeret endres i config.py, installer.iss og version.txt. Launcheren oppdateres foreløpig ved å kjøre sin egen nye installer manuelt. Automatisk selvoppdatering er ikke implementert. Ikke legg launcheren selv inn i programs.json før en separat selvoppdaterer er laget.
-
-## 7. Kodeoversikt
-
-- main.py – GUI, navigasjon, demo, kø, profiler, aktivitet
-- theme.py – fargepalett
-- config.py – versjon, GitHub-repo og mapper
-- catalog.py – validering, kataloghenting og cache
-- windows.py – deteksjon, register og prosessoppstart
-- manager.py – verifisert nedlasting, backup, installasjon og avinstallasjon
-- publish.py – publiseringshjelper
-- tests – enhetstester
-
-Kjør testene med `python -m unittest discover -s tests -v`.
-
-Referanser: https://jrsoftware.org/inno-setup/documentation/topic_setupcmdline.htm , https://jrsoftware.org/inno-setup/documentation/topic_uninstcmdline.htm , https://jrsoftware.org/inno-setup/documentation/topic_setup_appid.htm og https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases .
+- [ ] Versjon og AppId kontrollert
+- [ ] Installer bygget og testet
+- [ ] Ny release opprettet og EXE lastet opp
+- [ ] Katalogoppføring opprettet dersom programmet er nytt
+- [ ] publish.py fullført uten feil
+- [ ] programs.json committet og pushet
+- [ ] Katalog oppdatert og installasjon testet i launcheren
