@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "programs": [
+    {
+      "id": "elc",
+      "name": "Elektra Light Controller",
+      "short": "ELC+",
+      "description": "Styr DMX, Art-Net og lysarmaturer.",
+      "version": "1.2.0",
+      "app_id": "Elektra.LightController",
+      "executable": "Elektra Light Controller.exe",
+      "tag": "elc-v1.2.0",
+      "asset": "ELC_Setup.exe",
+      "sha256": "",
+      "size": 0,
+      "enabled": false,
+      "data_dirs": [
+        "Elektra/Light Controller"
+      ],
+      "legacy_paths": [
+        "config.py"
+      ]
+    },
+    {
+      "id": "eks",
+      "name": "Elektra Kontoret System",
+      "short": "EKS",
+      "description": "Kontorets server og klient i én installasjon.",
+      "version": "2.1.0",
+      "app_id": "Elektra.KontoretSystem",
+      "executable": "Kontoret Server.exe",
+      "tag": "eks-v2.1.0",
+      "asset": "EKS_Setup.exe",
+      "sha256": "",
+      "size": 0,
+      "enabled": false,
+      "data_dirs": [
+        "Elektra/Kontoret System"
+      ],
+      "legacy_paths": [
+        "config.py",
+        "sanger_kontoret",
+        "database.db"
+      ],
+      "extra_launchers": {
+        "client": "Kontoret Client.exe"
+      }
+    },
+    {
+      "id": "simulator",
+      "name": "Elektra Movinghead Simulator",
+      "short": "EMS",
+      "description": "3D-simulering av lysarmaturer og Art-Net.",
+      "version": "1.0.0",
+      "app_id": "Elektra.MovingheadSimulator",
+      "executable": "Simulator.exe",
+      "tag": "simulator-v1.0.0",
+      "asset": "Simulator_Setup.exe",
+      "sha256": "",
+      "size": 0,
+      "enabled": false,
+      "data_dirs": [
+        "Elektra/Movinghead Simulator"
+      ],
+      "legacy_paths": [
+        "models",
+        "config.json"
+      ]
+    }
+  ]
+}
