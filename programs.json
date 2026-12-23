@@ -11,15 +11,17 @@
       "executable": "Elektra Light Controller Qt.exe",
       "tag": "elc-v1.2.0",
       "asset": "Elektra Light Controller Qt.exe",
-      "sha256": "",
-      "size": 0,
-      "enabled": false,
+      "sha256": "96899267454330249e30afcf952490990ec1f60c29b764abac41472f7813e37d",
+      "size": 37471892,
+      "enabled": true,
       "data_dirs": [
         "Elektra/Light Controller"
       ],
       "legacy_paths": [
         "config.py"
-      ]
+      ],
+      "source_repository": "XxD4rkNoahtorious666xX/Elektra-Light-Controller",
+      "source_commit": "841e6cba5080229c5b9e15078ed6aa49387787f2"
     },
     {
       "id": "eks",
