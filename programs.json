@@ -55,10 +55,10 @@
       "app_id": "Elektra.MovingheadSimulator",
       "executable": "Simulator.exe",
       "tag": "simulator-v1.0.0",
-      "asset": "Simulator_Setup.exe",
-      "sha256": "",
-      "size": 0,
-      "enabled": false,
+      "asset": "simulator_Setup.exe",
+      "sha256": "f30950f76f1a839da5caf60663dd032166dbc7203508d43d5978c972369870f1",
+      "size": 28796456,
+      "enabled": true,
       "data_dirs": [
         "Elektra/Movinghead Simulator"
       ],
