@@ -8,7 +8,7 @@
       "description": "Styr DMX, Art-Net og lysarmaturer.",
       "version": "1.2.1",
       "app_id": "Elektra.LightController.Qt",
-      "executable": "Elektra Light Controller Qt.exe",
+      "executable": "Kontoret Server.exe",
       "tag": "elc-v1.2.1",
       "asset": "elc_Setup.exe",
       "sha256": "de6f2092e80e0e9a11bbf7adc50468373535356d7b3851fa6413cf8916706676",

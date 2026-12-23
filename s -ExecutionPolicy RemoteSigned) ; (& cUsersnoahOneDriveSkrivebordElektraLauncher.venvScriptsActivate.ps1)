@@ -1,0 +1,17 @@
+[35mcatalog.py[m[36m-[m[32m58[m[36m-[m        app_id = pattern(p["app_id"], r"[A-Za-z0-9_.{}-]{1,127}")
+[35mcatalog.py[m[36m-[m[32m59[m[36m-[m        if ident in ids or app_id.casefold() in app_ids:
+[35mcatalog.py[m[36m-[m[32m60[m[36m-[m            raise ValueError("Duplisert ID eller AppId")
+[35mcatalog.py[m[36m-[m[32m61[m[36m-[m        ids.add(ident)
+[35mcatalog.py[m[36m-[m[32m62[m[36m-[m        app_ids.add(app_id.casefold())
+[35mcatalog.py[m[36m-[m[32m63[m[36m-[m        version = str(Version(p["version"]))
+[35mcatalog.py[m[36m-[m[32m64[m[36m-[m        executable = safe_relative(p["executable"])
+[35mcatalog.py[m[36m-[m[32m65[m[36m-[m        if not executable.lower().endswith(".exe"):
+[35mcatalog.py[m[36m:[m[32m66[m[36m:[m            raise ValueError("[1;31mProgrammet må være en EXE[m")
+[35mcatalog.py[m[36m-[m[32m67[m[36m-[m        enabled = p.get("enabled", True)
+[35mcatalog.py[m[36m-[m[32m68[m[36m-[m        if type(enabled) is not bool:
+[35mcatalog.py[m[36m-[m[32m69[m[36m-[m            raise ValueError("enabled må være boolean")
+[35mcatalog.py[m[36m-[m[32m70[m[36m-[m        tag = pattern(p["tag"], r"[A-Za-z0-9_.-]{1,120}")
+[35mcatalog.py[m[36m-[m[32m71[m[36m-[m        asset = pattern(p["asset"], r"[A-Za-z0-9_.-]{1,150}\.exe")
+[35mcatalog.py[m[36m-[m[32m72[m[36m-[m        sha = p.get("sha256", "")
+[35mcatalog.py[m[36m-[m[32m73[m[36m-[m        size = p.get("size", 0)
+[35mcatalog.py[m[36m-[m[32m74[m[36m-[m        if enabled:
