@@ -30,7 +30,7 @@
       "description": "Kontorets server og klient i én installasjon.",
       "version": "2.1.0",
       "app_id": "Elektra.KontoretSystem",
-      "executable": "Kontoret Server.exe",
+      "executable": "Server/Kontoret Server.exe",
       "tag": "eks-v2.1.0",
       "asset": "eks_Setup.exe",
       "sha256": "92175b232703bffb8c99538c5164811e693b1c405a5e423c2cf385c77f206d39",
@@ -45,7 +45,7 @@
         "database.db"
       ],
       "extra_launchers": {
-        "client": "Kontoret Client.exe"
+        "client": "Client/Kontoret Client.exe"
       },
       "source_repository": "XxD4rkNoahtorious666xX/Elektra-Kontoret-Server",
       "source_commit": "45b9506e05b3b23594b8e9f6abeb81f4c079f6c0"
