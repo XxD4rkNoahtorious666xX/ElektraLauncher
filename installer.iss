@@ -18,20 +18,22 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
-UninstallDisplayIcon={app}\{#MyAppExe}
+SetupIconFile=Launcher.ico
+UninstallDisplayIcon={app}\Launcher.ico
 
 [Languages]
 Name: "norwegian"; MessagesFile: "compiler:Languages\Norwegian.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "Opprett skrivebordssnarvei"; Flags: unchecked
+Name: "desktopicon"; Description: "Opprett skrivebordssnarvei"
 
 [Files]
 Source: "dist\Elektra Launcher\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "Launcher.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Elektra Launcher"; Filename: "{app}\{#MyAppExe}"
-Name: "{autodesktop}\Elektra Launcher"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon
+Name: "{group}\Elektra Launcher"; Filename: "{app}\Elektra Launcher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Launcher.ico"; AppUserModelID: "Elektra.Launcher"
+Name: "{autodesktop}\Elektra Launcher"; Filename: "{app}\Elektra Launcher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Launcher.ico"; AppUserModelID: "Elektra.Launcher"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#MyAppExe}"; Description: "Start Elektra Launcher"; Flags: nowait postinstall skipifsilent

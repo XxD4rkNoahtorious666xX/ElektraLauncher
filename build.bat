@@ -10,16 +10,12 @@ set "PY=.venv\Scripts\python.exe"
 if errorlevel 1 goto fail
 "%PY%" -m unittest discover -s tests -v
 if errorlevel 1 goto fail
-"%PY%" -m PyInstaller ^
-    --clean ^
-    --noconfirm ^
-    --onedir ^
-    --windowed ^
-    --name "Elektra Launcher" ^
-    --collect-all customtkinter ^
-    --add-data "programs.example.json:." ^
-    --version-file version.txt ^
-    main.py
+if not exist "Launcher.ico" (
+    echo FEIL: Launcher.ico mangler i prosjektmappen.
+    goto fail
+)
+
+"%PY%" -m PyInstaller --clean --noconfirm "Elektra Launcher.spec"
 
 if errorlevel 1 goto fail
 set "ISCC="

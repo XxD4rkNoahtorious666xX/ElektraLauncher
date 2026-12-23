@@ -6,7 +6,7 @@ import time
 import os
 from pathlib import Path
 from types import SimpleNamespace
-from tkinter import messagebox
+from tkinter import messagebox, TclError
 import customtkinter as ctk
 from packaging.version import Version
 import theme as t
@@ -14,6 +14,13 @@ from config import VERSION, DATA, RESOURCE, REPO
 from catalog import parse_catalog, refresh_catalog, local_catalog, write_json
 import manager
 import windows
+from program_icons import executable_icon
+import ctypes
+
+if sys.platform == "win32":
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+        "Elektra.Launcher"
+    )
 
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
@@ -23,6 +30,15 @@ class Launcher(ctk.CTk):
         super().__init__()
         self.demo = demo
         self.title("Elektra Launcher" + (" – DEMO" if demo else ""))
+        icon_path = RESOURCE / "Launcher.ico"
+        if sys.platform == "win32":
+            try:
+                if icon_path.is_file():
+                    self.iconbitmap(str(icon_path))
+                else:
+                    print(f"Finner ikke Launcher-ikonet: {icon_path}")
+            except TclError as exc:
+                print(f"Kunne ikke laste Launcher-ikonet: {exc}")
         self.geometry("1120x760")
         self.minsize(850, 580)
         self.configure(fg_color=t.BG)
@@ -30,7 +46,9 @@ class Launcher(ctk.CTk):
         self.events = queue.Queue()
         self.busy = False
         self.online = False
-        self.page = "Bibliotek"
+        self.page = "Hjem"
+        self.program_filter = "Alle"
+        self.icon_cache = {}
         self.running = {}
         self.history = []
         self.demo_versions = {"elc":"1.2.0", "eks":"2.0.0"}
@@ -44,7 +62,7 @@ class Launcher(ctk.CTk):
                 self.programs = local_catalog()
             except (OSError, ValueError, KeyError, TypeError):
                 pass
-        self.settings = {"auto":True, "profiles":{"Kontor":["eks","elc"], "Fest":["eks","elc"], "Utvikling":["elc","simulator"], "Kiosk":["eks:client"]}}
+        self.settings = {"auto":True, "profiles":{"Kontor":["eks","elc"], "Fest":["eks","elc"], "Utvikling":["elc","simulator"]}}
         if not demo:
             try:
                 settings = json.loads((DATA / "settings.json").read_text(encoding="utf-8"))
@@ -85,7 +103,7 @@ class Launcher(ctk.CTk):
         self.label(b,"ELEKTRA",17,bold=True).pack(anchor="w")
         self.label(b,"LAUNCHER",11,t.MUTED).pack(anchor="w")
         self.nav={}
-        for name in ("Hjem","Bibliotek","Nedlastinger","Profiler","Innstillinger"):
+        for name in ("Hjem","Programmer","Nedlastinger","Profiler","Innstillinger"):
             btn=self.button(side,name,lambda n=name:self.navigate(n), secondary=True, anchor="w", width=174)
             btn.pack(padx=18,pady=4)
             self.nav[name]=btn
@@ -113,79 +131,137 @@ class Launcher(ctk.CTk):
             return SimpleNamespace(version=version, executable=None, uninstaller=True) if version else None
         return windows.discover(p)
 
-    def is_running(self,p,target=None):
-        keys = [p.id + ":" + target] if target else [p.id, *[p.id+":"+k for k,_ in p.extra_launchers]]
-        return any(bool(self.running.get(k)) if self.demo else self.running.get(k) is not None and self.running[k].poll() is None for k in keys)
+    def is_running(self,p):
+        proc=self.running.get(p.id)
+        return bool(proc) if self.demo else proc is not None and proc.poll() is None
+
+    def launchable(self, installed):
+        return bool(installed and (self.demo or installed.executable.is_file()))
+
+    def app_icon(self, parent, p, installed, size=64):
+        image=None
+        if installed and not self.demo and self.launchable(installed):
+            try:
+                exe=installed.executable
+                stat=exe.stat()
+                key=(str(exe),stat.st_mtime_ns,stat.st_size,size)
+                if key not in self.icon_cache:
+                    if len(self.icon_cache)>=128:
+                        self.icon_cache.clear()
+                    raw=executable_icon(exe,t.BANNER,size)
+                    self.icon_cache[key]=ctk.CTkImage(light_image=raw,dark_image=raw,size=(size,size)) if raw else None
+                image=self.icon_cache[key]
+            except (OSError,ValueError,RuntimeError):
+                pass
+        badge=ctk.CTkFrame(parent,fg_color=t.BANNER,corner_radius=12,width=size+22,height=size+22)
+        badge.pack_propagate(False)
+        if image:
+            ctk.CTkLabel(badge,text="",image=image).pack(expand=True)
+        else:
+            self.label(badge,p.short,22,"#87BBFF",True).pack(expand=True)
+        return badge
 
     def render(self):
         for w in self.content.winfo_children(): w.destroy()
         for name, btn in self.nav.items():
             btn.configure(fg_color=t.ACTIVE if self.page==name else t.SIDEBAR)
         self.label(self.content,self.page,28,bold=True).pack(anchor="w",pady=(5,12))
-        getattr(self, {"Hjem":"home","Bibliotek":"library","Nedlastinger":"downloads",
+        getattr(self, {"Hjem":"home","Programmer":"library","Nedlastinger":"downloads",
             "Profiler":"profiles","Innstillinger":"preferences"}[self.page])()
         self.status_label.configure(text=self.status)
 
     def home(self):
-        banner=ctk.CTkFrame(self.content,fg_color=t.BANNER,corner_radius=12)
-        banner.pack(fill="x",pady=(0,17))
-        self.label(banner,"Alle Elektra-programmer på ett sted",23,bold=True).pack(anchor="w",padx=23,pady=(25,5))
-        self.label(banner,"Installer, oppdater og start programmene dine.",14,t.MUTED).pack(anchor="w",padx=23)
-        self.button(banner,"Åpne bibliotek",lambda:self.navigate("Bibliotek")).pack(anchor="w",padx=23,pady=20)
-        count=sum(bool(self.installed(p)) for p in self.programs)
-        updates=len(self.updates())
-        self.label(self.content,f"{count} installert     •     {updates} oppdateringer",18,bold=True).pack(anchor="w",pady=10)
-        self.library()
+        entries=[(p,self.installed(p)) for p in self.programs]
+        entries=[(p,info) for p,info in entries if info]
+        self.label(self.content,f"{len(entries)} installerte programmer",13,t.MUTED).pack(anchor="w",pady=(0,14))
+        if not entries:
+            empty=ctk.CTkFrame(self.content,fg_color=t.CARD,corner_radius=12)
+            empty.pack(fill="x",pady=6)
+            self.label(empty,"Ingen programmer installert",18,bold=True).pack(pady=(30,8))
+            self.label(empty,"Finn og installer programmer under Programmer.",13,t.MUTED).pack(pady=(0,30))
+            return
+        grid=ctk.CTkFrame(self.content,fg_color="transparent")
+        grid.pack(fill="x")
+        grid.grid_columnconfigure((0,1),weight=1,uniform="home")
+        for i,(p,installed) in enumerate(entries):
+            card=ctk.CTkFrame(grid,fg_color=t.CARD,border_width=1,border_color=t.BORDER,corner_radius=12)
+            card.grid(row=i//2,column=i%2,padx=6,pady=6,sticky="nsew")
+            header=ctk.CTkFrame(card,fg_color="transparent")
+            header.pack(fill="x",padx=14,pady=14)
+            self.app_icon(header,p,installed).pack(side="left",padx=(0,12))
+            info=ctk.CTkFrame(header,fg_color="transparent")
+            info.pack(side="left",fill="both",expand=True)
+            self.label(info,p.name,16,bold=True,wraplength=145,justify="left").pack(anchor="w",pady=(8,4))
+            running=self.is_running(p)
+            valid=self.launchable(installed)
+            status="Kjører" if running else ("Klar" if valid else "Programfil mangler")
+            self.label(info,status,12,t.GREEN if running else t.MUTED if valid else t.RED).pack(anchor="w")
+            self.button(card,"Kjører" if running else "Start",lambda p=p:self.start(p),
+                state="normal" if valid and not running and not self.busy else "disabled").pack(fill="x",padx=14,pady=(0,14))
 
     def updates(self):
         return [p for p in self.programs if p.enabled and manager.newer(p,self.installed(p))]
 
+    def set_program_filter(self,value):
+        self.program_filter=value
+        self.render()
+
     def library(self):
+        entries=[(p,self.installed(p)) for p in self.programs]
+        entries=[(p,info) for p,info in entries if p.enabled or info]
         toolbar=ctk.CTkFrame(self.content,fg_color="transparent")
         toolbar.pack(fill="x",pady=(0,12))
-        self.label(toolbar,f"{len(self.programs)} programmer",13,t.MUTED).pack(side="left")
+        self.label(toolbar,f"{len(entries)} programmer",13,t.MUTED).pack(side="left")
         self.button(toolbar,"Sjekk katalog",self.refresh,secondary=True,state="disabled" if self.busy else "normal").pack(side="right",padx=(8,0))
         ups=self.updates()
         self.button(toolbar,"Oppdater alle",lambda:self.batch(ups),state="normal" if ups and not self.busy and (self.online or self.demo) else "disabled").pack(side="right")
-        grid=ctk.CTkFrame(self.content,fg_color="transparent"); grid.pack(fill="both",expand=True)
-        grid.grid_columnconfigure((0,1),weight=1,uniform="apps")
-        for i,p in enumerate(self.programs):
-            card=ctk.CTkFrame(grid,fg_color=t.CARD,border_width=1,border_color=t.BORDER,corner_radius=12)
-            card.grid(row=i//2,column=i%2,padx=6,pady=6,sticky="nsew")
-            art=ctk.CTkFrame(card,fg_color=t.BANNER,corner_radius=9,height=90)
-            art.pack(fill="x",padx=10,pady=10); art.pack_propagate(False)
-            self.label(art,p.short,34,"#87BBFF",True).pack(expand=True)
-            self.label(card,p.name,16,bold=True,wraplength=295,justify="left").pack(anchor="w",padx=15)
-            self.label(card,p.description,12,t.MUTED,wraplength=285,justify="left").pack(anchor="w",padx=15,pady=(3,10))
-            installed=self.installed(p)
+        filters=ctk.CTkSegmentedButton(self.content,values=["Alle","Installert","Ikke installert"],
+            command=self.set_program_filter,fg_color=t.CARD,selected_color=t.ACTIVE,
+            selected_hover_color=t.BLUE_HOVER,unselected_color=t.CARD,unselected_hover_color=t.BANNER)
+        filters.set(self.program_filter)
+        filters.pack(anchor="w",pady=(0,12))
+        if self.program_filter=="Installert":
+            entries=[(p,info) for p,info in entries if info]
+        elif self.program_filter=="Ikke installert":
+            entries=[(p,info) for p,info in entries if not info]
+        if not entries:
+            self.label(self.content,"Ingen programmer i denne visningen.",14,t.MUTED).pack(anchor="w",pady=20)
+            return
+        for p,installed in entries:
+            card=ctk.CTkFrame(self.content,fg_color=t.CARD,border_width=1,border_color=t.BORDER,corner_radius=12)
+            card.pack(fill="x",pady=5)
+            header=ctk.CTkFrame(card,fg_color="transparent")
+            header.pack(fill="x",padx=14,pady=(14,8))
+            self.app_icon(header,p,installed,48).pack(side="left",padx=(0,13))
+            details=ctk.CTkFrame(header,fg_color="transparent")
+            details.pack(side="left",fill="both",expand=True)
+            self.label(details,p.name,17,bold=True,wraplength=320,justify="left").pack(anchor="w")
+            self.label(details,p.description,12,t.MUTED,wraplength=350,justify="left").pack(anchor="w",pady=(3,0))
             running=self.is_running(p)
             update=manager.newer(p,installed)
             available=p.enabled and (self.online or self.demo)
             state="disabled" if self.busy else "normal"
             if installed:
                 status=f"Installert · {installed.version or 'ukjent versjon'}"
-                if update: status += f" → {p.version}"
-                if running: status += " · Kjører"
-                color=t.YELLOW if update else t.GREEN
+                if update: status+=f" → {p.version}"
+                if running: status+=" · Kjører"
+                if not self.launchable(installed): status+=" · Programfil mangler"
+                color=t.RED if not self.launchable(installed) else t.YELLOW if update else t.GREEN
             else:
-                status=f"Tilgjengelig · v{p.version}" if p.enabled else "Ikke publisert · eksempel"
+                status=f"Tilgjengelig · v{p.version}"
                 color=t.MUTED
-            self.label(card,status,12,color,wraplength=290).pack(anchor="w",padx=15)
-            actions=ctk.CTkFrame(card,fg_color="transparent"); actions.pack(fill="x",padx=15,pady=14)
+            self.label(details,status,12,color,wraplength=350,justify="left").pack(anchor="w",pady=(5,0))
+            actions=ctk.CTkFrame(card,fg_color="transparent")
+            actions.pack(fill="x",padx=14,pady=(0,14))
             if installed:
-                self.button(actions,"Stopp" if self.running.get(p.id) and self.demo else "Start",
-                    lambda p=p:self.start(p),state="disabled" if (not self.demo and (not installed.executable.is_file() or (p.id in self.running and self.running[p.id].poll() is None))) or self.busy else "normal",width=75).pack(side="left",expand=True,fill="x")
                 if update:
-                    self.button(actions,"Oppdater",lambda p=p:self.batch([p]),state=state if available and not running else "disabled",width=75).pack(side="left",padx=(6,0))
+                    self.button(actions,"Oppdater",lambda p=p:self.batch([p]),state=state if available and not running else "disabled",width=120).pack(side="left")
+                elif not self.launchable(installed) and installed.version==p.version:
+                    self.button(actions,"Reparer",lambda p=p:self.batch([p]),state=state if available and not running else "disabled",width=120).pack(side="left")
                 self.button(actions,"Avinstaller",lambda p=p:self.remove(p),secondary=True,
-                    state=state if installed.uninstaller and not running else "disabled",width=85).pack(side="left",padx=(6,0))
-                for key,_ in p.extra_launchers:
-                    if self.demo or installed.extra_launchers[key].is_file():
-                        self.button(card,("Stopp " if self.demo and self.is_running(p,key) else "Start ") + ("klient" if key=="client" else key),
-                            lambda p=p,k=key:self.start(p,target=k),secondary=True,
-                            state="disabled" if self.busy or self.is_running(p,key) and not self.demo else "normal").pack(fill="x",padx=15,pady=(0,12))
+                    state=state if installed.uninstaller and not running else "disabled",width=120).pack(side="right")
             else:
-                self.button(actions,"Installer",lambda p=p:self.batch([p]),state=state if available else "disabled").pack(fill="x")
+                self.button(actions,"Installer",lambda p=p:self.batch([p]),state=state if available else "disabled",width=120).pack(side="right")
 
     def downloads(self):
         self.label(self.content,"Aktivitet i denne økten",13,t.MUTED).pack(anchor="w",pady=(0,12))
@@ -204,10 +280,6 @@ class Launcher(ctk.CTk):
             for p in self.programs:
                 v=ctk.BooleanVar(value=p.id in ids)
                 ctk.CTkCheckBox(frame,text=p.name,variable=v,command=lambda n=name,i=p.id,v=v:self.profile_toggle(n,i,v.get())).pack(anchor="w",padx=16,pady=4)
-                for key,_ in p.extra_launchers:
-                    ident=p.id+":"+key
-                    extra=ctk.BooleanVar(value=ident in ids)
-                    ctk.CTkCheckBox(frame,text=p.short+" "+key,variable=extra,command=lambda n=name,i=ident,v=extra:self.profile_toggle(n,i,v.get())).pack(anchor="w",padx=30,pady=4)
             row=ctk.CTkFrame(frame,fg_color="transparent"); row.pack(fill="x",padx=16,pady=10)
             self.button(row,"Start profil",lambda n=name:self.run_profile(n),state="disabled" if self.busy else "normal").pack(side="left")
             self.button(row,"Slett",lambda n=name:self.delete_profile(n),secondary=True).pack(side="right")
@@ -236,10 +308,6 @@ class Launcher(ctk.CTk):
             if p.id in self.settings["profiles"][name]:
                 if not self.installed(p): skipped.append(p.short)
                 elif not self.is_running(p): self.start(p, redraw=False)
-            for key,_ in p.extra_launchers:
-                if p.id+":"+key in self.settings["profiles"][name]:
-                    if not self.installed(p): skipped.append(p.short+" "+key)
-                    elif not self.is_running(p,key): self.start(p,redraw=False,target=key)
         if skipped: messagebox.showinfo("Oppstartsprofil","Ikke installert: "+", ".join(skipped))
         self.render()
 
@@ -266,15 +334,24 @@ class Launcher(ctk.CTk):
             try: write_json(DATA/"settings.json",self.settings)
             except OSError as e: messagebox.showerror("Lagringsfeil",str(e))
 
-    def start(self,p,redraw=True,target=None):
-        key=p.id+":"+target if target else p.id
+    def start(self,p,redraw=True):
         try:
+            installed=self.installed(p)
+            if self.busy or self.is_running(p):
+                return
+            if not self.launchable(installed):
+                raise RuntimeError("Fant ikke programfilen. Kontroller installasjonen.")
             if self.demo:
-                self.running[key]=not self.running.get(key)
-            elif key not in self.running or self.running[key].poll() is not None:
-                self.running[key]=windows.launch(self.installed(p),target)
+                self.running[p.id]=True
+                self.after(2500,lambda key=p.id:self.finish_demo_launch(key))
+            else:
+                self.running[p.id]=windows.launch(installed)
         except Exception as e: messagebox.showerror("Kunne ikke starte",str(e))
         if redraw: self.render()
+
+    def finish_demo_launch(self,key):
+        self.running.pop(key,None)
+        self.render()
 
     def refresh(self):
         if self.busy: return
