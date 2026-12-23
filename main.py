@@ -23,7 +23,7 @@ if sys.platform == "win32":
     )
 
 ctk.set_appearance_mode("dark")
-ctk.set_default_color_theme("blue")
+ctk.set_default_color_theme(t.CTK_THEME)
 
 class Launcher(ctk.CTk):
     def __init__(self, demo=False):
@@ -87,8 +87,8 @@ class Launcher(ctk.CTk):
 
     def button(self, parent, text, command, secondary=False, **kwargs):
         return ctk.CTkButton(parent, text=text, command=command, font=(t.FONT,13,"bold"),
-            fg_color=t.CARD if secondary else t.BLUE, hover_color=t.ACTIVE if secondary else t.BLUE_HOVER,
-            text_color=t.TEXT, corner_radius=7, height=36, **kwargs)
+            fg_color=t.CARD if secondary else t.ACCENT, hover_color=t.ACTIVE if secondary else t.ACCENT_HOVER,
+            text_color=t.TEXT, text_color_disabled=t.DISABLED, corner_radius=7, height=36, **kwargs)
 
     def make_shell(self):
         self.grid_rowconfigure(0, weight=1)
@@ -110,13 +110,15 @@ class Launcher(ctk.CTk):
         self.label(side,f"Versjon {VERSION}" + (" · DEMO" if self.demo else ""),12,t.MUTED).pack(side="bottom",pady=22)
         center=ctk.CTkFrame(self,fg_color=t.BG,corner_radius=0)
         center.grid(row=0,column=1,sticky="nsew")
-        self.content=ctk.CTkScrollableFrame(center,fg_color=t.BG,corner_radius=0)
+        self.content=ctk.CTkScrollableFrame(center,fg_color=t.BG,corner_radius=0,
+            scrollbar_fg_color=t.SCROLL_TRACK, scrollbar_button_color=t.SCROLL_THUMB,
+            scrollbar_button_hover_color=t.SCROLL_HOVER)
         self.content.pack(fill="both",expand=True,padx=20,pady=(14,0))
         self.footer=ctk.CTkFrame(center,fg_color=t.SIDEBAR,corner_radius=0)
         self.footer.pack(fill="x",side="bottom")
         self.progress_label=self.label(self.footer,"",12,t.MUTED,anchor="w",wraplength=680)
         self.progress_label.pack(fill="x",padx=16,pady=(9,2))
-        self.bar=ctk.CTkProgressBar(self.footer,progress_color=t.BLUE, height=6)
+        self.bar=ctk.CTkProgressBar(self.footer,fg_color=t.PROGRESS_TRACK,progress_color=t.ACCENT, height=6)
         self.bar.pack(fill="x",padx=16,pady=(0,7)); self.bar.set(0)
         self.status_label=self.label(self.footer,self.status,12,t.MUTED,anchor="w")
         self.status_label.pack(fill="x",padx=16,pady=(0,8))
@@ -156,9 +158,9 @@ class Launcher(ctk.CTk):
         badge=ctk.CTkFrame(parent,fg_color=t.BANNER,corner_radius=12,width=size+22,height=size+22)
         badge.pack_propagate(False)
         if image:
-            ctk.CTkLabel(badge,text="",image=image).pack(expand=True)
+            ctk.CTkLabel(badge,text="",image=image,text_color=t.TEXT).pack(expand=True)
         else:
-            self.label(badge,p.short,22,"#87BBFF",True).pack(expand=True)
+            self.label(badge,p.short,22,t.ACCENT_LIGHT,True).pack(expand=True)
         return badge
 
     def render(self):
@@ -217,7 +219,8 @@ class Launcher(ctk.CTk):
         self.button(toolbar,"Oppdater alle",lambda:self.batch(ups),state="normal" if ups and not self.busy and (self.online or self.demo) else "disabled").pack(side="right")
         filters=ctk.CTkSegmentedButton(self.content,values=["Alle","Installert","Ikke installert"],
             command=self.set_program_filter,fg_color=t.CARD,selected_color=t.ACTIVE,
-            selected_hover_color=t.BLUE_HOVER,unselected_color=t.CARD,unselected_hover_color=t.BANNER)
+            selected_hover_color=t.ACCENT_HOVER,unselected_color=t.CARD,unselected_hover_color=t.BANNER,
+            text_color=t.TEXT,text_color_disabled=t.DISABLED)
         filters.set(self.program_filter)
         filters.pack(anchor="w",pady=(0,12))
         if self.program_filter=="Installert":
@@ -279,12 +282,13 @@ class Launcher(ctk.CTk):
             self.label(frame,name,18,bold=True).pack(anchor="w",padx=16,pady=(12,6))
             for p in self.programs:
                 v=ctk.BooleanVar(value=p.id in ids)
-                ctk.CTkCheckBox(frame,text=p.name,variable=v,command=lambda n=name,i=p.id,v=v:self.profile_toggle(n,i,v.get())).pack(anchor="w",padx=16,pady=4)
+                ctk.CTkCheckBox(frame,text=p.name,variable=v,fg_color=t.ACCENT,hover_color=t.ACCENT_HOVER,
+                    border_color=t.BORDER,checkmark_color=t.CHECKMARK,text_color=t.TEXT,text_color_disabled=t.DISABLED,command=lambda n=name,i=p.id,v=v:self.profile_toggle(n,i,v.get())).pack(anchor="w",padx=16,pady=4)
             row=ctk.CTkFrame(frame,fg_color="transparent"); row.pack(fill="x",padx=16,pady=10)
             self.button(row,"Start profil",lambda n=name:self.run_profile(n),state="disabled" if self.busy else "normal").pack(side="left")
             self.button(row,"Slett",lambda n=name:self.delete_profile(n),secondary=True).pack(side="right")
         row=ctk.CTkFrame(self.content,fg_color="transparent"); row.pack(fill="x",pady=14)
-        entry=ctk.CTkEntry(row,placeholder_text="Navn på ny profil"); entry.pack(side="left",fill="x",expand=True)
+        entry=ctk.CTkEntry(row,placeholder_text="Navn på ny profil",fg_color=t.INPUT,border_color=t.BORDER,text_color=t.TEXT,placeholder_text_color=t.MUTED); entry.pack(side="left",fill="x",expand=True)
         self.button(row,"Legg til",lambda:self.add_profile(entry.get())).pack(side="left",padx=8)
 
     def profile_toggle(self,name,i,checked):
@@ -315,6 +319,8 @@ class Launcher(ctk.CTk):
         frame=ctk.CTkFrame(self.content,fg_color=t.CARD); frame.pack(fill="x",pady=5)
         v=ctk.BooleanVar(value=self.settings["auto"])
         ctk.CTkCheckBox(frame,text="Sjekk automatisk etter oppdateringer hvert 5. minutt",variable=v,
+            fg_color=t.ACCENT,hover_color=t.ACCENT_HOVER,border_color=t.BORDER,
+            checkmark_color=t.CHECKMARK,text_color=t.TEXT,text_color_disabled=t.DISABLED,
             command=lambda:self.set_auto(v.get())).pack(anchor="w",padx=16,pady=18)
         self.label(frame,"Distribusjon",15,bold=True).pack(anchor="w",padx=16)
         self.label(frame,REPO,12,t.MUTED).pack(anchor="w",padx=16,pady=(0,16))

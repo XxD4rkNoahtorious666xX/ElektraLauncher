@@ -3,6 +3,7 @@ import ctypes
 import os
 from ctypes import wintypes as w
 from PIL import Image, ImageColor
+import theme as t
 
 
 class BitmapInfoHeader(ctypes.Structure):
@@ -22,7 +23,7 @@ def _api(dll, name, restype, *argtypes):
     return f
 
 
-def executable_icon(path, background="#1C2636", size=64):
+def executable_icon(path, background=None, size=64):
     """Returner et Pillow-bilde eller None på andre plattformer / uten ikon."""
     if os.name != "nt":
         return None
@@ -65,7 +66,7 @@ def executable_icon(path, background="#1C2636", size=64):
         if not previous or previous == h(-1).value:
             previous = None
             return None
-        r, g, b = ImageColor.getrgb(background)
+        r, g, b = ImageColor.getrgb(background or t.BANNER)
         data = bytes((b, g, r, 255)) * (size * size)
         ctypes.memmove(bits, data, len(data))
         if not draw(dc, 0, 0, icon, size, size, 0, None, 3):  # DI_NORMAL
