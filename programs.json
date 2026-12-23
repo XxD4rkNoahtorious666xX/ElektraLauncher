@@ -30,7 +30,7 @@
       "description": "Kontorets server og klient i én installasjon.",
       "version": "2.1.0",
       "app_id": "Elektra.KontoretSystem",
-      "executable": "Kontoret Server.exe",
+      "executable": "Elektra_Kontoret_System_Setup",
       "tag": "eks-v2.1.0",
       "asset": "EKS_Setup.exe",
       "sha256": "",
