@@ -7,7 +7,7 @@
       "short": "ELC+",
       "description": "Styr DMX, Art-Net og lysarmaturer.",
       "version": "1.2.0",
-      "app_id": "Elektra.LightController",
+      "app_id": "Elektra.LightController.Qt",
       "executable": "Elektra Light Controller.exe",
       "tag": "elc-v1.2.0",
       "asset": "ELC_Setup.exe",
