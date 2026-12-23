@@ -10,7 +10,7 @@
       "app_id": "Elektra.LightController.Qt",
       "executable": "Elektra Light Controller Qt.exe",
       "tag": "elc-v1.2.0",
-      "asset": "Elektra Light Controller Qt.exe",
+      "asset": "elc_Setup.exe",
       "sha256": "",
       "size": 0,
       "enabled": false,
