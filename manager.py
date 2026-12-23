@@ -123,9 +123,25 @@ def install(program, progress):
                                "/RESTARTEXITCODE=3010", f"/LOG={log}"], cwd=temp, shell=False)
         if proc.returncode not in (0, 3010):
             raise RuntimeError(f"Installasjonen feilet (kode {proc.returncode}). Logg: {log}")
-        result = discover(program)
-        if not result or not any(path.is_file() for path in (result.executable, *result.extra_launchers.values())) or Version(result.version) != Version(program.version):
-            raise RuntimeError(f"Installasjon kunne ikke bekreftes i registeret. Logg: {log}")
+        progress(None, "Kontrollerer installasjonen …")
+        for attempt in range(11):
+            result = discover(program)
+            if not result:
+                reason = f"Fant ikke registeroppføring med AppId {program.app_id}_is1"
+            elif not any(path.is_file() for path in (result.executable, *result.extra_launchers.values())):
+                reason = f"Fant ikke programfilen: {result.executable}"
+            else:
+                try:
+                    valid_version = Version(result.version) == Version(program.version)
+                except ValueError:
+                    valid_version = False
+                if valid_version:
+                    break
+                reason = f"Registrert versjon: {result.version!r}. Forventet: {program.version!r}"
+            if attempt < 10:
+                time.sleep(0.5)
+        else:
+            raise RuntimeError(f"Installasjon kunne ikke bekreftes: {reason}. Logg: {log}")
         return ("Installert" if not current else "Oppdatert") + (" · Omstart kreves" if proc.returncode == 3010 else "") + (f" · Backup: {saved}" if saved else "")
 
 def uninstall(program, progress):

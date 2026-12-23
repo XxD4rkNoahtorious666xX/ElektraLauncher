@@ -25,6 +25,7 @@ def discover(program):
         return None
     import winreg
     key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall" + chr(92) + program.app_id + "_is1"
+    fallback = None
     for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
         for flag in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY, 0):
             try:
@@ -49,10 +50,17 @@ def discover(program):
                                 uninstaller = candidate
                         except ValueError:
                             pass
-                    return Installed(read("DisplayVersion"), root, exe, uninstaller, {k: contained(root, root / rel) for k,rel in program.extra_launchers})
+                    entries = program.extra_launchers
+                    if isinstance(entries, dict):
+                        entries = entries.items()
+                    result = Installed(read("DisplayVersion"), root, exe, uninstaller, {k: contained(root, root / rel) for k, rel in entries})
+                    if any(path.is_file() for path in (result.executable, *result.extra_launchers.values())):
+                        return result
+                    if fallback is None:
+                        fallback = result
             except (OSError, ValueError, TypeError):
                 continue
-    return None
+    return fallback
 
 def launch(installed, target=None):
     exe = (installed.extra_launchers.get(target) if target else installed.executable) if installed else None

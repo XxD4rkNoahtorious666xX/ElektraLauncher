@@ -53,7 +53,7 @@
       "description": "3D-simulering av lysarmaturer og Art-Net.",
       "version": "1.0.0",
       "app_id": "Elektra.MovingheadSimulator",
-      "executable": "Simulator.exe",
+      "executable": "Elektra Movinghead Simulator.exe",
       "tag": "simulator-v1.0.0",
       "asset": "simulator_Setup.exe",
       "sha256": "f30950f76f1a839da5caf60663dd032166dbc7203508d43d5978c972369870f1",
