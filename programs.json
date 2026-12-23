@@ -28,13 +28,13 @@
       "name": "Elektra Kontoret System",
       "short": "EKS",
       "description": "Kontorets server og klient i én installasjon.",
-      "version": "2.1.0",
+      "version": "2.1.3",
       "app_id": "Elektra.KontoretSystem",
       "executable": "Server/Kontoret Server.exe",
-      "tag": "eks-v2.1.0",
+      "tag": "eks-v2.1.3",
       "asset": "eks_Setup.exe",
-      "sha256": "92175b232703bffb8c99538c5164811e693b1c405a5e423c2cf385c77f206d39",
-      "size": 34050990,
+      "sha256": "a579b596423b716bf3f38dc007ca4143c1b907f0e4f0b7f5ee79a40a6cb1c69c",
+      "size": 34282121,
       "enabled": true,
       "data_dirs": [
         "Elektra/Kontoret System"
@@ -48,7 +48,7 @@
         "client": "Client/Kontoret Client.exe"
       },
       "source_repository": "XxD4rkNoahtorious666xX/Elektra-Kontoret-Server",
-      "source_commit": "45b9506e05b3b23594b8e9f6abeb81f4c079f6c0"
+      "source_commit": "d2f1bd031d0a76e65f4b7026ba479b5bdcd10bc6"
     },
     {
       "id": "simulator",
