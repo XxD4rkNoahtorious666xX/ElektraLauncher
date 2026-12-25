@@ -6,13 +6,13 @@
       "name": "Elektra Light Controller",
       "short": "ELC+",
       "description": "Styr DMX, Art-Net og lysarmaturer.",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "app_id": "Elektra.LightController.Qt",
       "executable": "Elektra Light Controller Qt.exe",
-      "tag": "elc-v1.2.1",
+      "tag": "elc-v1.2.2",
       "asset": "elc_Setup.exe",
-      "sha256": "de6f2092e80e0e9a11bbf7adc50468373535356d7b3851fa6413cf8916706676",
-      "size": 37479606,
+      "sha256": "5aeef1a956e70c1392ca7b089a2ebc5b8a394f8ebdbff651829ec9697c9bc2bc",
+      "size": 37474041,
       "enabled": true,
       "data_dirs": [
         "Elektra/Light Controller"
@@ -21,7 +21,7 @@
         "config.py"
       ],
       "source_repository": "XxD4rkNoahtorious666xX/Elektra-Light-Controller",
-      "source_commit": "e6cb8411dc5de118301fe206cf0c1f66d76b7456"
+      "source_commit": "979f225988edb1b19d43c1e243e3624f116b7c98"
     },
     {
       "id": "eks",
@@ -70,6 +70,24 @@
         "models",
         "config.json"
       ]
+    },
+    {
+      "id": "elink",
+      "name": "Elektra E-Link Manager",
+      "short": "E-Link",
+      "description": "Installer, konfigurer og administrer E-Link-enheter.",
+      "version": "2.2.1",
+      "app_id": "Elektra.ELinkManager",
+      "executable": "Elektra E-Link Manager.exe",
+      "tag": "elink-v2.2.1",
+      "asset": "elink_Setup.exe",
+      "sha256": "d41ce90fd5c07a6b8698fe67053e1c844ed16d1481739c2905eb4d078f5c0695",
+      "size": 154129099,
+      "enabled": true,
+      "source_repository": "XxD4rkNoahtorious666xX/Elektra-Link-Flasher",
+      "source_commit": "234d119138bce3284e4d04e5f6fac7ced8fb5b76",
+      "data_dirs": [],
+      "legacy_paths": []
     }
   ]
 }
