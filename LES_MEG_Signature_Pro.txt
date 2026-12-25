@@ -1,0 +1,29 @@
+ELEKTRA LAUNCHER – SIGNATURE PRO
+
+Oppdatering for den eksisterende PySide6-versjonen med ELC-sidemeny.
+Pakk ut filene direkte i ElektraLauncher-prosjektmappen. Erstatt filene
+med samme navn, og behold de øvrige prosjektfilene.
+
+Installer avhengigheter:
+    python -m pip install -r requirements.txt
+
+Test GUI:
+    python main.py --demo
+
+Automatiserte tester:
+    python -m unittest discover -s tests -v
+    python tests/smoke_fancy.py
+
+Bygg med eksisterende build.bat. Windows-bygg må testes på Windows.
+Katalogen programs.json, installasjonslogikk, snarveier og publisering er ikke endret.
+
+Systemstatus:
+- Lokal prosessoversikt oppdateres hvert 5. sekund, og matcher full EXE-sti.
+- E-Link-søk starter på Systemstatus og gjentas hvert 30. sekund mens siden er åpen.
+- Bruker samme mDNS og GET /api/status som E-Link Manager, uten endring av enhetene.
+- Enheter som ikke svarer eller ikke er på samme tilgjengelige nett kan ikke vises.
+- Passordbeskyttede E-Link-enheter vises når E-Link-identiteten bekreftes.
+- Demomodus viser simulerte enheter og gjør ingen nettverkssøk.
+
+Animasjoner kan deaktiveres i Innstillinger. Fargene ligger i theme.py.
+Nedlastingsgrafen bruker rapportert hastighet fra den eksisterende nedlasteren.

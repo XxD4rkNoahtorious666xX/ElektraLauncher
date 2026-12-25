@@ -8,12 +8,12 @@ import threading
 import time
 from types import SimpleNamespace
 
-from PySide6.QtCore import QFileInfo, QTimer, Qt
-from PySide6.QtGui import QFont, QIcon
+from PySide6.QtCore import QFileInfo, QTimer, Qt, QSize, QPointF, QRectF, QPropertyAnimation, QEasingCurve
+from PySide6.QtGui import QFont, QIcon, QPainter, QPixmap, QPen, QColor, QPainterPath
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QFrame, QLabel, QPushButton,
     QVBoxLayout, QHBoxLayout, QGridLayout, QScrollArea, QProgressBar,
-    QCheckBox, QLineEdit, QMessageBox, QFileIconProvider, QSizePolicy,
+    QCheckBox, QLineEdit, QMessageBox, QFileIconProvider, QSizePolicy, QGraphicsOpacityEffect,
 )
 
 import theme as t
@@ -22,6 +22,61 @@ from catalog import parse_catalog, refresh_catalog, local_catalog, write_json
 import manager
 import windows
 from shortcuts import create_desktop_shortcut
+from visuals import Ambient, GlowCard, NavIndicator, SmoothProgress, UpdateBadge, SpeedGraph, StartupOverlay
+from transfer import Transfer, size_text
+import system_status
+import elink_status
+
+
+def nav_icon(kind, color):
+    """ELC-style 18 px outline icons, no additional runtime dependencies."""
+    pix = QPixmap(36, 36)
+    pix.setDevicePixelRatio(2)
+    pix.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pix)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    pen = QPen(QColor(color), 1.55)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+
+    def line(*points):
+        path = QPainterPath(QPointF(*points[0]))
+        for point in points[1:]:
+            path.lineTo(QPointF(*point))
+        painter.drawPath(path)
+
+    if kind == "home":
+        line((2, 8), (9, 2), (16, 8))
+        line((4, 7), (4, 16), (7, 16), (7, 11), (11, 11), (11, 16), (14, 16), (14, 7))
+    elif kind == "apps":
+        for x in (2.5, 10):
+            for y in (2.5, 10):
+                painter.drawRoundedRect(QRectF(x, y, 5.5, 5.5), 1, 1)
+    elif kind == "download":
+        line((9, 2), (9, 11))
+        line((5, 7), (9, 11), (13, 7))
+        line((3, 12), (3, 16), (15, 16), (15, 12))
+    elif kind == "profiles":
+        painter.drawEllipse(QRectF(6, 2, 6, 6))
+        path = QPainterPath(QPointF(3, 16))
+        path.cubicTo(3, 8.5, 15, 8.5, 15, 16)
+        painter.drawPath(path)
+    elif kind == "system":
+        painter.drawRoundedRect(QRectF(2,3,14,10),1.5,1.5)
+        line((6,16),(12,16)); line((9,13),(9,16))
+        line((4,8),(7,8),(8.5,5.5),(11,11),(12.5,8),(14,8))
+    elif kind == "settings":
+        import math
+        points = []
+        for idx in range(24):
+            angle = math.pi * idx / 12
+            radius = 7.1 if idx % 3 != 1 else 5.6
+            points.append((9 + radius * math.cos(angle), 9 + radius * math.sin(angle)))
+        line(*points, points[0])
+        painter.drawEllipse(QRectF(6.5, 6.5, 5, 5))
+    painter.end()
+    return QIcon(pix)
 
 
 class Launcher(QMainWindow):
@@ -41,6 +96,19 @@ class Launcher(QMainWindow):
         self.program_filter = "Alle"
         self.running = {}
         self.history = []
+        self.transfer = None
+        self.transfer_result = ""
+        self.download_widgets = None
+        self.external_running = set()
+        self.process_scan_active = False
+        self.process_scan_ok = False
+        self.devices = []
+        self.device_scan_active = False
+        self.device_scan_error = ""
+        self.devices_checked = None
+        self.splash = None
+        self._nav_page = None
+        self._fade = None
         self.demo_versions = {"elc": "1.2.0", "eks": "2.0.0"}
         self.icon_cache = {}
         self.icon_provider = QFileIconProvider()
@@ -54,7 +122,7 @@ class Launcher(QMainWindow):
                 self.programs = local_catalog()
             except (OSError, ValueError, KeyError, TypeError):
                 pass
-        self.settings = {"auto": True, "profiles": {
+        self.settings = {"auto": True, "animations": True, "profiles": {
             "Kontor": ["eks", "elc"], "Fest": ["eks", "elc"],
             "Utvikling": ["elc", "simulator"]}}
         if not demo:
@@ -62,6 +130,8 @@ class Launcher(QMainWindow):
                 settings = json.loads((DATA / "settings.json").read_text(encoding="utf-8"))
                 if isinstance(settings.get("auto"), bool):
                     self.settings["auto"] = settings["auto"]
+                if isinstance(settings.get("animations"), bool):
+                    self.settings["animations"] = settings["animations"]
                 if isinstance(settings.get("profiles"), dict):
                     self.settings["profiles"] = {n: v for n, v in settings["profiles"].items()
                         if isinstance(n, str) and isinstance(v, list) and all(isinstance(i, str) for i in v)}
@@ -77,7 +147,14 @@ class Launcher(QMainWindow):
         self.auto_timer = QTimer(self)
         self.auto_timer.timeout.connect(self.auto_check)
         self.auto_timer.start(300000)
+        self.process_timer = QTimer(self)
+        self.process_timer.timeout.connect(self.scan_processes)
+        self.process_timer.start(5000)
+        self.device_timer = QTimer(self)
+        self.device_timer.timeout.connect(self.periodic_device_scan)
+        self.device_timer.start(30000)
         if not demo:
+            QTimer.singleShot(100, self.scan_processes)
             QTimer.singleShot(300, self.refresh)
 
     def label(self, text, role=None, wrap=False):
@@ -98,8 +175,9 @@ class Launcher(QMainWindow):
         return widget
 
     def frame(self, name="card", horizontal=False, margins=14, spacing=10):
-        frame = QFrame()
-        frame.setObjectName(name)
+        frame = GlowCard(self.settings["animations"]) if name == "card" else QFrame()
+        if name != "card":
+            frame.setObjectName(name)
         layout = QHBoxLayout(frame) if horizontal else QVBoxLayout(frame)
         layout.setContentsMargins(margins, margins, margins, margins)
         layout.setSpacing(spacing)
@@ -122,50 +200,97 @@ class Launcher(QMainWindow):
         return box.exec() == QMessageBox.StandardButton.Yes
 
     def make_shell(self):
-        central = QWidget()
-        outer = QHBoxLayout(central)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.setSpacing(0)
+        central = Ambient()
+        central.setObjectName("ambient")
+        outer = QVBoxLayout(central)
+        outer.setContentsMargins(13, 13, 13, 9)
+        outer.setSpacing(8)
         self.setCentralWidget(central)
-        side, side_layout = self.frame("sidebar", margins=16, spacing=8)
-        side.setFixedWidth(218)
-        outer.addWidget(side)
-        brand = self.label("ELEKTRA", "brand")
+        workspace = QHBoxLayout()
+        workspace.setSpacing(8)
+        outer.addLayout(workspace, 1)
+
+        side, side_layout = self.frame("sidebar", margins=8, spacing=4)
+        side.setFixedWidth(t.SIDEBAR_WIDTH)
+        workspace.addWidget(side)
+        brand = QWidget()
+        brand.setObjectName("navBrand")
+        brand_layout = QHBoxLayout(brand)
+        brand_layout.setContentsMargins(3, 6, 3, 6)
+        brand_layout.setSpacing(7)
+        logo = self.label("")
+        logo.setFixedSize(34, 34)
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        logo.setPixmap(QIcon(str(RESOURCE / "Launcher.ico")).pixmap(32, 32))
+        brand_layout.addWidget(logo)
+        brand_text = QVBoxLayout()
+        brand_text.setSpacing(0)
+        brand_text.addWidget(self.label("ELEKTRA", "brand"))
+        brand_text.addWidget(self.label("LAUNCHER", "brandSub"))
+        brand_layout.addLayout(brand_text, 1)
         side_layout.addWidget(brand)
-        side_layout.addWidget(self.label("LAUNCHER", "muted"))
-        side_layout.addSpacing(24)
         self.nav = {}
-        for name in ("Hjem", "Programmer", "Nedlastinger", "Profiler", "Innstillinger"):
-            b = self.button(name, lambda n=name: self.navigate(n), "nav")
-            b.setCheckable(True)
-            self.nav[name] = b
-            side_layout.addWidget(b)
+        self.nav_kinds = {}
+        for group, items in (
+            ("PROGRAMMER", (("Hjem", "home"), ("Programmer", "apps"),
+                            ("Nedlastinger", "download"))),
+            ("SYSTEM", (("Profiler", "profiles"), ("Systemstatus", "system"), ("Innstillinger", "settings"))),
+        ):
+            heading = self.label(group, "navGroup")
+            side_layout.addWidget(heading)
+            for name, kind in items:
+                b = self.button(name, lambda n=name: self.navigate(n), "nav")
+                b.setCheckable(True)
+                b.setFixedHeight(37)
+                b.setIconSize(QSize(18, 18))
+                self.nav[name] = b
+                self.nav_kinds[name] = kind
+                side_layout.addWidget(b)
+        self.nav_indicator = NavIndicator(side)
         side_layout.addStretch(1)
-        side_layout.addWidget(self.label(f"Versjon {VERSION}" + (" · DEMO" if self.demo else ""), "muted"))
-        main = QWidget()
-        main_layout = QVBoxLayout(main)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(0)
-        outer.addWidget(main, 1)
+        version = self.label(f"Versjon {VERSION}" + (" · DEMO" if self.demo else ""), "navVersion")
+        side_layout.addWidget(version)
         self.scroll = QScrollArea()
+        self.scroll.setObjectName("pages")
+        self.scroll.viewport().setObjectName("pageViewport")
         self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        main_layout.addWidget(self.scroll, 1)
-        footer, footer_layout = self.frame("footer", margins=14, spacing=6)
+        workspace.addWidget(self.scroll, 1)
+        footer, footer_layout = self.frame("footer", margins=10, spacing=5)
         self.progress_label = self.label("Klar", "muted", True)
-        self.bar = QProgressBar()
-        self.bar.setTextVisible(False)
-        self.bar.setRange(0, 1000)
-        self.bar.setValue(0)
+        self.bar = SmoothProgress(self.settings["animations"])
         self.status_label = self.label(self.status, "muted", True)
         footer_layout.addWidget(self.progress_label)
         footer_layout.addWidget(self.bar)
         footer_layout.addWidget(self.status_label)
-        main_layout.addWidget(footer)
+        outer.addWidget(footer)
 
     def navigate(self, name):
+        changed = self.page != name
         self.page = name
-        self.render(reset_scroll=True)
+        self.render(reset_scroll=True, transition=changed)
+        if changed and name == "Systemstatus":
+            self.scan_processes()
+            if self.devices_checked is None or time.monotonic()-self.devices_checked > 25:
+                self.scan_devices()
+
+    def play_startup(self):
+        if self.settings["animations"]:
+            overlay = StartupOverlay(self.centralWidget(), RESOURCE / "Launcher.ico")
+            self.splash = overlay
+            overlay.destroyed.connect(lambda *_: setattr(self, "splash", None))
+            overlay.start()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if getattr(self, "splash", None) is not None:
+            self.splash.setGeometry(self.centralWidget().rect())
+        if hasattr(self,"nav_indicator"):
+            QTimer.singleShot(0, self.align_nav)
+
+    def align_nav(self):
+        if getattr(self,"nav",None) and self.page in self.nav:
+            self.nav_indicator.move_to(self.nav[self.page], False)
 
     def installed(self, p):
         if self.demo:
@@ -175,7 +300,7 @@ class Launcher(QMainWindow):
 
     def is_running(self, p):
         proc = self.running.get(p.id)
-        return bool(proc) if self.demo else proc is not None and proc.poll() is None
+        return bool(proc) if self.demo else ((proc is not None and proc.poll() is None) or p.id in self.external_running)
 
     def launchable(self, installed):
         return bool(installed and (self.demo or installed.executable.is_file()))
@@ -184,6 +309,8 @@ class Launcher(QMainWindow):
         tile, layout = self.frame("iconTile", margins=8, spacing=0)
         tile.setFixedSize(size + 20, size + 20)
         label = self.label(p.short, "initials")
+        fallback_size = max(9, min(21, int(size / max(1, len(p.short)) / .65)))
+        label.setStyleSheet(f"font-size: {fallback_size}px;")
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         if installed and not self.demo and self.launchable(installed):
             try:
@@ -203,24 +330,54 @@ class Launcher(QMainWindow):
         layout.addWidget(label)
         return tile
 
-    def render(self, reset_scroll=False):
+    def render(self, reset_scroll=False, transition=False):
         previous = self.scroll.verticalScrollBar().value()
+        if self._fade is not None:
+            self._fade.stop()
+            self._fade = None
+        self.download_widgets = None
         old = self.scroll.takeWidget()
         if old:
             old.deleteLater()
         panel = QWidget()
+        panel.setObjectName("page")
         self.content = QVBoxLayout(panel)
-        self.content.setContentsMargins(24, 22, 24, 20)
+        self.content.setContentsMargins(12, 8, 12, 12)
         self.content.setSpacing(12)
         self.content.addWidget(self.label(self.page, "heading"))
         for name, b in self.nav.items():
-            b.setChecked(name == self.page)
+            active = name == self.page
+            b.setChecked(active)
+            b.setIcon(nav_icon(self.nav_kinds[name], t.ACCENT_LIGHT if active else t.MUTED))
+        if self._nav_page != self.page:
+            previous_page = self._nav_page
+            self._nav_page = self.page
+            if previous_page is None:
+                QTimer.singleShot(0,self.align_nav)
+            else:
+                self.nav_indicator.move_to(self.nav[self.page],self.settings["animations"])
         getattr(self, {"Hjem":"home", "Programmer":"library", "Nedlastinger":"downloads",
-            "Profiler":"profiles", "Innstillinger":"preferences"}[self.page])()
+            "Profiler":"profiles", "Systemstatus":"system_page", "Innstillinger":"preferences"}[self.page])()
         self.content.addStretch(1)
         self.scroll.setWidget(panel)
         if not reset_scroll:
             self.scroll.verticalScrollBar().setValue(previous)
+        if transition and self.settings["animations"]:
+            effect = QGraphicsOpacityEffect(panel)
+            panel.setGraphicsEffect(effect)
+            effect.setOpacity(.25)
+            animation = QPropertyAnimation(effect,b"opacity",panel)
+            animation.setDuration(220)
+            animation.setStartValue(.25)
+            animation.setEndValue(1.)
+            animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+            self._fade = animation
+            def complete():
+                self._fade = None
+                panel.setGraphicsEffect(None)
+                animation.deleteLater()
+            animation.finished.connect(complete)
+            animation.start()
         self.status_label.setText(self.status)
 
     def home(self):
@@ -248,6 +405,8 @@ class Launcher(QMainWindow):
             ready = self.launchable(info)
             details.addWidget(self.label("Kjører" if running else "Klar" if ready else "Programfil mangler",
                                         "green" if running else "muted" if ready else "red", True))
+            if p.enabled and manager.newer(p, info):
+                details.addWidget(UpdateBadge(self.settings["animations"]),0,Qt.AlignmentFlag.AlignLeft)
             details.addStretch(1)
             row.addLayout(details, 1)
             layout.addLayout(row)
@@ -312,6 +471,8 @@ class Launcher(QMainWindow):
             else:
                 status, role = f"Tilgjengelig · v{p.version}", "muted"
             details.addWidget(self.label(status, role, True))
+            if update and p.enabled:
+                details.addWidget(UpdateBadge(self.settings["animations"]),0,Qt.AlignmentFlag.AlignLeft)
             header.addLayout(details, 1)
             layout.addLayout(header)
             actions = QHBoxLayout()
@@ -347,14 +508,167 @@ class Launcher(QMainWindow):
             self.dialog("Kunne ikke opprette snarvei", str(e), error=True)
 
     def downloads(self):
-        self.content.addWidget(self.label("Aktivitet i denne økten", "muted"))
+        card, layout = self.frame(margins=16)
+        title = self.label("Aktiv nedlasting" if self.busy and self.transfer else "Siste nedlasting", "title")
+        layout.addWidget(title)
+        name = self.label("", "title", True)
+        phase = self.label("", "muted", True)
+        layout.addWidget(name)
+        layout.addWidget(phase)
+        row = QHBoxLayout()
+        percent = self.label("", "title")
+        metric = self.label("", "muted", True)
+        row.addWidget(percent)
+        row.addStretch(1)
+        row.addWidget(metric)
+        layout.addLayout(row)
+        progress = SmoothProgress(self.settings["animations"])
+        progress.setObjectName("downloadProgress")
+        layout.addWidget(progress)
+        metrics = QHBoxLayout()
+        speed = self.label("", "green")
+        eta = self.label("", "muted")
+        metrics.addWidget(speed)
+        metrics.addStretch(1)
+        metrics.addWidget(eta)
+        layout.addLayout(metrics)
+        graph = SpeedGraph()
+        layout.addWidget(graph)
+        self.content.addWidget(card)
+        self.download_widgets = (title, name, phase, percent, metric, progress, speed, eta, graph)
+        self.update_download_panel(immediate=True)
+        self.content.addWidget(self.label("Aktivitet i denne økten", "title"))
         if not self.history:
-            self.content.addWidget(self.label("Ingen installasjoner eller oppdateringer ennå.", "muted"))
-        for name, result, ok in reversed(self.history):
-            card, layout = self.frame()
-            layout.addWidget(self.label(name, "title", True))
-            layout.addWidget(self.label(result, "green" if ok else "red", True))
-            self.content.addWidget(card)
+            self.content.addWidget(self.label("Ingen fullførte installasjoner eller oppdateringer ennå.", "muted"))
+        for program_name, result, ok in reversed(self.history):
+            history_card, hl = self.frame()
+            hl.addWidget(self.label(program_name, "title", True))
+            hl.addWidget(self.label(result, "green" if ok else "red", True))
+            self.content.addWidget(history_card)
+
+    def update_download_panel(self, immediate=False):
+        if self.page != "Nedlastinger" or not self.download_widgets:
+            return
+        title, name, phase, percent, metric, progress, speed, eta, graph = self.download_widgets
+        x = self.transfer
+        if not x:
+            title.setText("Nedlastinger")
+            name.setText("Ingen nedlasting")
+            phase.setText("Installer eller oppdater et program for å se fremdriften.")
+            percent.setText("0 %")
+            metric.setText("—")
+            progress.fraction(0, immediate=True)
+            speed.setText("Hastighet: —")
+            eta.setText("Tid igjen: —")
+            graph.set_samples([])
+            return
+        title.setText("Aktiv nedlasting" if self.busy and not self.transfer_result else "Siste nedlasting")
+        name.setText(f"{x.name}  ·  v{x.version}" + ("  ·  DEMO" if self.demo else ""))
+        phase.setText(self.transfer_result or (x.short + " · Laster ned" + (" (demo)" if self.demo else "") if x.speed is not None else x.label))
+        fraction = x.fraction
+        if fraction is None and not self.busy:
+            fraction = 1. if x.downloaded else x.received/max(1,x.size)
+        percent.setText("—" if fraction is None else f"{round(fraction*100)} %")
+        metric.setText(f"{size_text(x.received)} / {size_text(x.size)}")
+        progress.fraction(fraction, immediate=immediate)
+        speed.setText(f"{x.speed:.1f} MB/s" if x.speed is not None and not self.transfer_result else "Hastighet: —")
+        estimate = x.eta()
+        eta.setText(f"Ca. {max(1,round(estimate))} s igjen" if estimate is not None and not self.transfer_result else "Tid igjen: —")
+        graph.set_samples(x.samples)
+
+    def scan_processes(self):
+        if self.demo or self.process_scan_active:
+            return
+        paths = {}
+        for p in self.programs:
+            info = self.installed(p)
+            if info and info.executable.is_file():
+                paths[p.id] = info.executable
+        self.process_scan_active = True
+        def work():
+            try:
+                self.events.put(("process_status", system_status.discover_running(paths), True))
+            except Exception:
+                self.events.put(("process_status", set(), False))
+        threading.Thread(target=work,daemon=True).start()
+
+    def periodic_device_scan(self):
+        if self.page == "Systemstatus":
+            self.scan_devices()
+
+    def scan_devices(self):
+        if self.device_scan_active:
+            return
+        self.device_scan_active = True
+        self.device_scan_error = ""
+        if self.page == "Systemstatus":
+            self.render()
+        def work():
+            try:
+                if self.demo:
+                    time.sleep(.45)
+                    devices = [
+                        elink_status.Device("Bar – demo", "elink-bar-demo", "192.0.2.10", "ESP32", "0.2.0"),
+                        elink_status.Device("Kontor – demo", "elink-kontor-demo", "192.0.2.11", "ESP32-S3", "0.2.0"),
+                    ]
+                else:
+                    devices = elink_status.discover()
+                self.events.put(("devices", devices, ""))
+            except Exception as e:
+                self.events.put(("devices", [], str(e)[:150]))
+        threading.Thread(target=work,daemon=True).start()
+
+    def system_page(self):
+        installed = [(p,self.installed(p)) for p in self.programs]
+        installed = [(p,info) for p,info in installed if info]
+        summary = QHBoxLayout()
+        summary.addWidget(self.label(f"{sum(self.is_running(p) for p,_ in installed)} aktive programmer", "muted"))
+        summary.addStretch(1)
+        summary.addWidget(self.button("Oppdater status", self.refresh_system, "secondary", not self.device_scan_active))
+        self.content.addLayout(summary)
+        card, layout = self.frame(margins=16)
+        layout.addWidget(self.label("Elektra-programmer", "title"))
+        if not self.demo and not self.process_scan_ok:
+            layout.addWidget(self.label("Prosessoversikt er ikke bekreftet. Viser kjente prosesser startet herfra.", "muted", True))
+        if not installed:
+            layout.addWidget(self.label("Ingen installerte programmer.", "muted"))
+        for p,info in installed:
+            row=QHBoxLayout()
+            row.addWidget(self.app_icon(p,info,28))
+            row.addWidget(self.label(p.name, wrap=True),1)
+            running=self.is_running(p)
+            status="●  Kjører" if running else ("Ikke aktiv" if self.demo or self.process_scan_ok else "Ukjent")
+            row.addWidget(self.label(status,"green" if running else "muted"))
+            layout.addLayout(row)
+        self.content.addWidget(card)
+        card, layout = self.frame(margins=16)
+        row=QHBoxLayout()
+        row.addWidget(self.label("E-Link-enheter", "title"))
+        row.addStretch(1)
+        row.addWidget(self.label(f"{len(self.devices)} funnet" if self.devices_checked is not None and not self.device_scan_error else "—","muted"))
+        layout.addLayout(row)
+        if self.demo:
+            layout.addWidget(self.label("Demodata – ingen nettverksskanning", "yellow"))
+        if self.device_scan_active:
+            layout.addWidget(self.label("Søker etter E-Link på lokalnettet …" + (" · viser forrige resultat" if self.devices else ""), "muted", True))
+        elif self.device_scan_error:
+            layout.addWidget(self.label("Søk feilet: "+self.device_scan_error,"red",True))
+        elif self.devices_checked is None:
+            layout.addWidget(self.label("Ingen søk utført ennå.","muted"))
+        elif not self.devices:
+            layout.addWidget(self.label("Ingen E-Link-enheter oppdaget på dette lokalnettet.","muted",True))
+        else:
+            layout.addWidget(self.label("Sist bekreftet ved siste nettverkssøk.","muted"))
+        for dev in self.devices:
+            text=self.label(f"{dev.name[:100]}  ·  {dev.ip}","title",True)
+            layout.addWidget(text)
+            layout.addWidget(self.label(f"{dev.state}  ·  {dev.chip or 'Ukjent brikke'}  ·  {(dev.version or 'Ukjent versjon')[:60]}",
+                                        "green" if dev.state=="Online" else "yellow",True))
+        self.content.addWidget(card)
+
+    def refresh_system(self):
+        self.scan_processes()
+        self.scan_devices()
 
     def profiles(self):
         self.content.addWidget(self.label("Velg programmene som skal startes sammen.", "muted"))
@@ -421,6 +735,10 @@ class Launcher(QMainWindow):
         check.setChecked(self.settings["auto"])
         check.toggled.connect(self.set_auto)
         layout.addWidget(check)
+        visual=QCheckBox("Bruk grafiske animasjoner")
+        visual.setChecked(self.settings["animations"])
+        visual.toggled.connect(self.set_animations)
+        layout.addWidget(visual)
         layout.addWidget(self.label("Distribusjon", "title"))
         layout.addWidget(self.label(REPO, "muted", True))
         layout.addWidget(self.label("Data, logger og sikkerhetskopier", "title"))
@@ -440,6 +758,17 @@ class Launcher(QMainWindow):
     def set_auto(self, value):
         self.settings["auto"] = value
         self.save_settings()
+
+    def set_animations(self, value):
+        self.settings["animations"] = value
+        self.bar.motion = value
+        if not value:
+            self.nav_indicator.anim.stop()
+            if self.bar.maximum():
+                self.bar.fraction(self.bar.target/1000,immediate=True)
+        self.align_nav()
+        self.save_settings()
+        self.render()
 
     def save_settings(self):
         if not self.demo:
@@ -490,8 +819,7 @@ class Launcher(QMainWindow):
     def begin(self, task, label):
         self.busy = True
         self.progress_label.setText(label)
-        self.bar.setRange(0, 1000)
-        self.bar.setValue(0)
+        self.bar.fraction(0,immediate=True)
         self.render()
         def guarded():
             try:
@@ -513,11 +841,19 @@ class Launcher(QMainWindow):
             return
         def task():
             for p in programs:
+                total = 36*1024**2 if self.demo else p.size
+                self.events.put(("transfer", p.name, p.short, p.version, total))
                 try:
                     if self.demo:
-                        for n in range(1, 21):
-                            time.sleep(.045)
-                            self.events.put(("progress", n / 20, p.short + " · simulerer nedlasting"))
+                        started=time.monotonic()
+                        for n in range(1, 37):
+                            time.sleep(.11)
+                            f=n/36
+                            speed=f*total/1024**2/max(.01,time.monotonic()-started)
+                            self.events.put(("progress",f,f"{p.short} · Laster ned (demo) · {speed:.1f} MB/s"))
+                        self.events.put(("progress",1,p.short+" · SHA-256 og størrelse verifisert (demo)"))
+                        self.events.put(("progress",None,p.short+" · Kjører installasjonsprogram (demo)"))
+                        time.sleep(.35)
                         self.events.put(("demo-install", p))
                         result = "Fullført (demo)"
                     else:
@@ -526,6 +862,7 @@ class Launcher(QMainWindow):
                 except Exception as e:
                     self.events.put(("history", p.name, str(e), False))
         self.begin(task, "Forbereder …")
+        self.navigate("Nedlastinger")
 
     def remove(self, p):
         if self.busy or self.is_running(p):
@@ -553,14 +890,28 @@ class Launcher(QMainWindow):
                 kind, *args = self.events.get_nowait()
             except queue.Empty:
                 break
-            if kind == "progress":
+            if kind == "transfer":
+                self.transfer = Transfer(*args)
+                self.transfer_result = ""
+                self.bar.fraction(0, immediate=True)
+                redraw = True
+            elif kind == "progress":
                 percent, label = args
                 self.progress_label.setText(label)
-                if percent is None:
-                    self.bar.setRange(0, 0)
-                else:
-                    self.bar.setRange(0, 1000)
-                    self.bar.setValue(max(0, min(1000, int(percent * 1000))))
+                self.bar.fraction(percent)
+                if self.transfer is not None and not self.transfer_result and self.busy:
+                    self.transfer.progress(percent, label)
+            elif kind == "process_status":
+                self.process_scan_active = False
+                changed = self.external_running != args[0] or self.process_scan_ok != args[1]
+                self.external_running = args[0]
+                self.process_scan_ok = args[1]
+                redraw = redraw or changed
+            elif kind == "devices":
+                self.device_scan_active = False
+                self.devices, self.device_scan_error = args
+                self.devices_checked = time.monotonic()
+                redraw = redraw or self.page == "Systemstatus"
             elif kind == "catalog":
                 self.programs = args[0]
                 self.online = True
@@ -579,15 +930,20 @@ class Launcher(QMainWindow):
             elif kind == "history":
                 self.history.append(tuple(args))
                 self.last_progress = args[1]
+                if self.transfer and not self.transfer_result and args[0] == self.transfer.name:
+                    self.transfer_result = args[1]
+                    self.transfer.speed = None
                 redraw = True
                 if not args[2]:
                     errors.append((args[0], args[1]))
             elif kind == "error":
+                if self.transfer and not self.transfer_result:
+                    self.transfer_result = "Feil: " + args[0]
+                    self.transfer.speed = None
                 errors.append(("Feil", args[0]))
             elif kind == "done":
                 self.busy = False
-                self.bar.setRange(0, 1000)
-                self.bar.setValue(0)
+                self.bar.fraction(0, immediate=True)
                 self.progress_label.setText(self.last_progress or "Klar")
                 self.last_progress = ""
                 redraw = True
@@ -598,6 +954,8 @@ class Launcher(QMainWindow):
                     redraw = True
         if redraw:
             self.render()
+        else:
+            self.update_download_panel()
         if errors:
             self.poll_timer.stop()
             try:
@@ -626,4 +984,5 @@ if __name__ == "__main__":
         app.setWindowIcon(QIcon(str(launch_icon)))
     window = Launcher("--demo" in sys.argv)
     window.show()
+    QTimer.singleShot(0, window.play_startup)
     sys.exit(app.exec())
