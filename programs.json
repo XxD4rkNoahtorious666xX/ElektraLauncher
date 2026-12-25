@@ -70,6 +70,24 @@
         "models",
         "config.json"
       ]
+    },
+    {
+      "id": "elink",
+      "name": "Elektra E-Link Manager",
+      "short": "E-Link",
+      "description": "Installer, konfigurer og administrer E-Link-enheter.",
+      "version": "2.2.0",
+      "app_id": "Elektra.ELinkManager",
+      "executable": "Elektra E-Link Manager.exe",
+      "tag": "elink-v2.2.0",
+      "asset": "elink_Setup.exe",
+      "sha256": "f64e8aa4353b23fd3a52fe45edffe2e35fadb287f2fa3534596388da4041a667",
+      "size": 154156835,
+      "enabled": true,
+      "source_repository": "XxD4rkNoahtorious666xX/Elektra-Link-Flasher",
+      "source_commit": "7b04289714c2dfe67ba9044b9189955e67ede6d2",
+      "data_dirs": [],
+      "legacy_paths": []
     }
   ]
 }
