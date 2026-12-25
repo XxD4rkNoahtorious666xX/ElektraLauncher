@@ -73,7 +73,7 @@
     },
     {
       "id": "elink",
-      "name": "Elektra E-Link Manager",
+      "name": "E-Link Manager",
       "short": "E-Link",
       "description": "Installer, konfigurer og administrer E-Link-enheter.",
       "version": "2.2.1",
