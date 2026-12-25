@@ -25,7 +25,7 @@
     },
     {
       "id": "eks",
-      "name": "Elektra Kontoret System",
+      "name": "Elektra Control Server",
       "short": "EKS",
       "description": "Kontorets server og klient i én installasjon.",
       "version": "2.1.3",
