@@ -24,31 +24,31 @@
       "source_commit": "979f225988edb1b19d43c1e243e3624f116b7c98"
     },
     {
-    "id": "eks",
-    "name": "Elektra Control Server",
-    "short": "ECS",
-    "description": "Kontorets server og klient.",
-    "version": "2.1.5",
-    "app_id": "Elektra.KontoretSystem",
-    "executable": "Server/Elektra Control Server.exe",
-    "tag": "eks-v2.1.5",
-    "asset": "eks_Setup.exe",
-    "sha256": "c2b568d1cd243b71a9ec2bcfb0c76cf21ca8dc96c034394c39a007753fa14674",
-    "size": 113911252,
-    "enabled": true,
-    "data_dirs": [
-      "Elektra/Kontoret System"
-    ],
-    "legacy_paths": [
-      "config.py",
-      "sanger_kontoret",
-      "database.db"
-    ],
-    "extra_launchers": {
-      "client": "Client/Elektra Control Client.exe"
-    },
-    "source_repository": "XxD4rkNoahtorious666xX/Elektra-Kontoret-Server",
-    "source_commit": "b5c6a468f9975ba71ce9a3d3a6d576e2349bf9ad"
+      "id": "eks",
+      "name": "Elektra Control Server",
+      "short": "ECS",
+      "description": "Kontorets server og klient.",
+      "version": "2.1.6",
+      "app_id": "Elektra.KontoretSystem",
+      "executable": "Server/Elektra Control Server.exe",
+      "tag": "eks-v2.1.6",
+      "asset": "eks_Setup.exe",
+      "sha256": "d802ebbe025b8490b430b1f6a1dbaaca6d6c78bcc2b37f27b54d7a33afda34c0",
+      "size": 113914320,
+      "enabled": true,
+      "data_dirs": [
+        "Elektra/Kontoret System"
+      ],
+      "legacy_paths": [
+        "config.py",
+        "sanger_kontoret",
+        "database.db"
+      ],
+      "extra_launchers": {
+        "client": "Client/Elektra Control Client.exe"
+      },
+      "source_repository": "XxD4rkNoahtorious666xX/Elektra-Kontoret-Server",
+      "source_commit": "3f34b7e248cfd1279a4320b10547c1cd420dbb5c"
     },
     {
       "id": "simulator",
