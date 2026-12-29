@@ -88,6 +88,26 @@
       "source_commit": "c8c428d7f0c964f71ec32745a020837e4d372e5a",
       "data_dirs": [],
       "legacy_paths": []
+    },
+    {
+      "id": "ecc",
+      "name": "Elektra Control Server - Client",
+      "short": "ECS Client",
+      "description": "Fjernstyr lyd, lys og kortdatabase på Elektra Control Server.",
+      "version": "1.0.0",
+      "app_id": "Elektra.ControlServer.Client",
+      "executable": "Elektra Control Server - Client.exe",
+      "tag": "ecc-v1.0.0",
+      "asset": "ecc_Setup.exe",
+      "sha256": "dbd8c42fbd8c0f68c717fdf31091fc4ae21d57b42591065b483f36ca34c87c7f",
+      "size": 51820039,
+      "enabled": true,
+      "source_repository": "XxD4rkNoahtorious666xX/Elektra-Control-Server---Client",
+      "source_commit": "45873ad7781aba28eeb1826417e42a89e5071e7a",
+      "data_dirs": [
+        "Elektra/Control Server - Client"
+      ],
+      "legacy_paths": []
     }
   ]
 }
