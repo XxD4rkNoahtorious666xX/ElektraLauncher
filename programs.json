@@ -6,13 +6,13 @@
       "name": "Elektra Light Controller",
       "short": "ELC+",
       "description": "Styr DMX, Art-Net og lysarmaturer.",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "app_id": "Elektra.LightController.Qt",
       "executable": "Elektra Light Controller Qt.exe",
-      "tag": "elc-v1.2.3",
+      "tag": "elc-v1.2.4",
       "asset": "elc_Setup.exe",
-      "sha256": "630e92d11e54e5897511d9471816e33e05aa2fcafa0db1092c44015dfe4497f0",
-      "size": 37481648,
+      "sha256": "8691885a4d188837ee3699f97bfb843f83b5965a4f69d87c7591ab85ea4969a6",
+      "size": 37480623,
       "enabled": true,
       "data_dirs": [
         "Elektra/Light Controller"
@@ -21,7 +21,7 @@
         "config.py"
       ],
       "source_repository": "XxD4rkNoahtorious666xX/Elektra-Light-Controller",
-      "source_commit": "0468848db905e8a42d51a984c0f36b2b031b4fab"
+      "source_commit": "802cfcdafd6045923d5c107eb8f215219be0a896"
     },
     {
       "id": "eks",
